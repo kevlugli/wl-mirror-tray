@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use ksni::menu::{CheckmarkItem, MenuItem, StandardItem, Submenu};
+use ksni::menu::{CheckmarkItem, MenuItem, StandardItem};
 use ksni::{Handle, Status, ToolTip, Tray, TrayMethods};
 use serde_json::{json, Value};
 
@@ -27,7 +27,6 @@ struct Active {
 
 struct MirrorTray {
     outputs: Vec<Output>,
-    primary: Option<String>,
     active: Option<Active>,
     outputs_checked: Option<Instant>,
     last_error: String,
@@ -37,7 +36,6 @@ impl MirrorTray {
     fn new() -> Self {
         let mut tray = Self {
             outputs: Vec::new(),
-            primary: None,
             active: None,
             outputs_checked: None,
             last_error: String::new(),
@@ -134,20 +132,8 @@ impl MirrorTray {
             Err(err) => self.last_error = err.to_string(),
         }
 
-        let mut primary = read_mandara_primary();
-        if primary.is_none() {
-            primary = outputs
-                .iter()
-                .find(|output| output.focused)
-                .map(|output| output.name.clone());
-        }
-        if primary.is_none() {
-            primary = outputs.first().map(|output| output.name.clone());
-        }
-
-        let changed = outputs != self.outputs || primary != self.primary;
+        let changed = outputs != self.outputs;
         self.outputs = outputs;
-        self.primary = primary;
         changed
     }
 
@@ -259,14 +245,28 @@ impl Tray for MirrorTray {
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let mut items = Vec::new();
-        items.push(
-            StandardItem {
-                label: self.status_text(),
-                enabled: false,
-                ..Default::default()
-            }
-            .into(),
-        );
+        let target = self.outputs.iter().find(|output| output.focused);
+
+        if let Some(target) = target {
+            items.push(
+                StandardItem {
+                    label: format!("Mostrar en {}", output_label(target)),
+                    enabled: false,
+                    ..Default::default()
+                }
+                .into(),
+            );
+        } else {
+            items.push(
+                StandardItem {
+                    label: "No hay un monitor bajo el puntero".to_string(),
+                    enabled: false,
+                    ..Default::default()
+                }
+                .into(),
+            );
+        }
+
         items.push(
             StandardItem {
                 label: "Detener espejo".to_string(),
@@ -278,7 +278,15 @@ impl Tray for MirrorTray {
         );
         items.push(MenuItem::Separator);
 
-        if self.outputs.len() < 2 {
+        let Some(target) = target else {
+            return items;
+        };
+        let others: Vec<&Output> = self
+            .outputs
+            .iter()
+            .filter(|output| output.name != target.name)
+            .collect();
+        if others.is_empty() {
             items.push(
                 StandardItem {
                     label: "Se necesitan al menos dos monitores".to_string(),
@@ -290,50 +298,24 @@ impl Tray for MirrorTray {
             return items;
         }
 
-        for dst in &self.outputs {
-            let mut sources: Vec<&Output> = self
-                .outputs
-                .iter()
-                .filter(|output| output.name != dst.name)
-                .collect();
-            sources.sort_by_key(|output| {
-                (
-                    self.primary.as_deref() != Some(output.name.as_str()),
-                    output.name.clone(),
-                )
-            });
-            let mut submenu = Vec::new();
-            for src in sources {
-                let is_active = matches!(
-                    &self.active,
-                    Some(active) if active.source == src.name && active.destination == dst.name
-                );
-                let mut label = output_label(src);
-                if self.primary.as_deref() == Some(src.name.as_str()) {
-                    label.push_str(" (principal)");
-                }
-                let source = src.name.clone();
-                let destination = dst.name.clone();
-                submenu.push(
-                    CheckmarkItem {
-                        label,
-                        checked: is_active,
-                        activate: Box::new(move |this: &mut Self, _| {
-                            if is_active {
-                                this.stop_mirror(true);
-                            } else {
-                                this.start_mirror(&source, &destination);
-                            }
-                        }),
-                        ..Default::default()
-                    }
-                    .into(),
-                );
-            }
+        for src in others {
+            let is_active = matches!(
+                &self.active,
+                Some(active) if active.source == src.name && active.destination == target.name
+            );
+            let source = src.name.clone();
+            let destination = target.name.clone();
             items.push(
-                Submenu {
-                    label: format!("Espejar en {}", output_label(dst)),
-                    submenu,
+                CheckmarkItem {
+                    label: output_label(src),
+                    checked: is_active,
+                    activate: Box::new(move |this: &mut Self, _| {
+                        if is_active {
+                            this.stop_mirror(true);
+                        } else {
+                            this.start_mirror(&source, &destination);
+                        }
+                    }),
                     ..Default::default()
                 }
                 .into(),
@@ -406,39 +388,6 @@ fn read_active() -> Option<Active> {
         source,
         destination,
     })
-}
-
-fn read_mandara_primary() -> Option<String> {
-    let path = PathBuf::from(std::env::var_os("HOME")?).join(".config/mandara/config.toml");
-    let text = fs::read_to_string(path).ok()?;
-    let mut in_displays = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if line.starts_with('[') {
-            in_displays = line == "[displays]";
-            continue;
-        }
-        if !in_displays {
-            continue;
-        }
-        let Some(rest) = line.strip_prefix("primary") else {
-            continue;
-        };
-        let rest = rest.trim_start();
-        let Some(rest) = rest.strip_prefix('=') else {
-            continue;
-        };
-        let value = rest.trim();
-        if let Some(value) = value.strip_prefix('"').and_then(|v| v.split('"').next()) {
-            if !value.is_empty() {
-                return Some(value.to_string());
-            }
-        }
-    }
-    None
 }
 
 async fn run() -> Result<(), Box<dyn std::error::Error>> {

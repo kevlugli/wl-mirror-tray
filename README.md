@@ -6,11 +6,15 @@ session using [Umbriel](https://github.com/noctalia-dev/umbriel) with
 [Mandara](https://github.com/theHamdiz/mandara) as the shell (Mandara's `tray`
 plugin provides the StatusNotifierWatcher and renders the icon).
 
-Left click opens the menu (`ItemIsMenu`): pick a destination monitor and a
-source monitor to mirror the source onto the destination, or stop the active
-mirror. The source marked `(principal)` comes from `[displays] primary` in
-Mandara's config, falling back to Umbriel's focused output and then the first
-enabled output.
+Left click opens the menu (`ItemIsMenu`). The monitor that owns the tray icon
+you clicked is the one under the pointer (Umbriel reports it as `focused` in
+`umbriel outputs --json`). The menu lists the other monitors as sources:
+selecting one mirrors it onto the monitor where you pressed the tray, and
+"Detener espejo" stops it. If the tray is on DP-1, you see HDMI-A-1 and
+HDMI-A-2; if it is on HDMI-A-2, you see DP-1 and HDMI-A-1.
+
+The destination is therefore always the pointer monitor, which also makes the
+old Umbriel behaviour of opening `wl-mirror` on the pointer output harmless.
 
 wl-mirror is started as:
 
@@ -23,8 +27,9 @@ wl-mirror --fullscreen-output <destination> --scaling fit --no-show-cursor <sour
 - Rust binary using `ksni` (SNI + dbusmenu) and tokio; ~3.5 MB RSS idle.
 - Discovers outputs with `umbriel outputs --json`; refreshes every 5 seconds
   and when the menu opens.
-- One submenu per monitor ("Espejar en ...") with a checkmark on the active
-  pair; "Detener espejo" item and tooltip showing the active mirror.
+- Lists the other monitors with a checkmark on the active source; "Detener
+  espejo" item and tooltip showing the active mirror. The target is the
+  monitor under the pointer when the menu opens.
 - Remembers the running `wl-mirror` in
   `$XDG_RUNTIME_DIR/spacium-mirror-<uid>.json`; a stale pidfile or dead process
   is cleaned up automatically.

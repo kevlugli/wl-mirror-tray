@@ -172,12 +172,12 @@ impl MirrorTray {
         };
         let child = Command::new("wl-mirror")
             .args([
-                source,
                 "--fullscreen-output",
                 destination,
                 "--scaling",
                 "fit",
                 "--no-show-cursor",
+                source,
             ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())

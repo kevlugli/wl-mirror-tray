@@ -15,7 +15,7 @@ enabled output.
 wl-mirror is started as:
 
 ```
-wl-mirror <source> --fullscreen-output <destination> --scaling fit --no-show-cursor
+wl-mirror --fullscreen-output <destination> --scaling fit --no-show-cursor <source>
 ```
 
 ## Features

@@ -1,5 +1,5 @@
 [package]
-name = "spacium-mirror-tray"
+name = "wl-mirror-tray"
 version = "0.1.0"
 edition = "2021"
 description = "StatusNotifierItem tray for wl-mirror"

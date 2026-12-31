@@ -219,7 +219,7 @@ impl Tray for MirrorTray {
     const MENU_ON_ACTIVATE: bool = true;
 
     fn id(&self) -> String {
-        "spacium-mirror".to_string()
+        "wl-mirror-tray".to_string()
     }
 
     fn title(&self) -> String {
@@ -343,7 +343,7 @@ fn pidfile_path() -> PathBuf {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/tmp"));
-    runtime.join(format!("spacium-mirror-{}.json", unsafe { libc::getuid() }))
+    runtime.join(format!("wl-mirror-tray-{}.json", unsafe { libc::getuid() }))
 }
 
 fn log_path() -> PathBuf {
@@ -353,7 +353,7 @@ fn log_path() -> PathBuf {
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
         })
         .unwrap_or_else(|| PathBuf::from("/tmp"));
-    base.join("spacium").join("mirror.log")
+    base.join("wl-mirror-tray").join("mirror.log")
 }
 
 fn process_alive(pid: i32) -> bool {
@@ -408,7 +408,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     if let Err(err) = run().await {
-        eprintln!("spacium-mirror-tray: {err}");
+        eprintln!("wl-mirror-tray: {err}");
         std::process::exit(1);
     }
 }

@@ -31,11 +31,11 @@ wl-mirror --fullscreen-output <destination> --scaling fit --no-show-cursor <sour
   espejo" item and tooltip showing the active mirror. The target is the
   monitor under the pointer when the menu opens.
 - Remembers the running `wl-mirror` in
-  `$XDG_RUNTIME_DIR/spacium-mirror-<uid>.json`; a stale pidfile or dead process
+  `$XDG_RUNTIME_DIR/wl-mirror-tray-<uid>.json`; a stale pidfile or dead process
   is cleaned up automatically.
 - Waits for the StatusNotifierWatcher to appear (`assume_sni_available`), so it
   can start before Mandara.
-- Logs wl-mirror's stderr to `$XDG_STATE_HOME/spacium/mirror.log`.
+- Logs wl-mirror's stderr to `$XDG_STATE_HOME/wl-mirror-tray/mirror.log`.
 
 ## Requirements
 
@@ -49,17 +49,17 @@ wl-mirror --fullscreen-output <destination> --scaling fit --no-show-cursor <sour
 
 ```
 cargo build --release --locked
-./target/release/spacium-mirror-tray
+./target/release/wl-mirror-tray
 ```
 
 Copy it somewhere on `PATH`, e.g. `install -Dm755
-target/release/spacium-mirror-tray ~/.local/bin/spacium-mirror-tray`, and run
+target/release/wl-mirror-tray ~/.local/bin/wl-mirror-tray`, and run
 it inside the graphical session. Without a watcher (e.g. in a plain terminal
 session) it stays alive and registers once one appears; to exercise it in an
 isolated bus:
 
 ```
-dbus-run-session -- bash -c 'spacium-mirror-tray & sleep 1; gdbus call --session \
+dbus-run-session -- bash -c 'wl-mirror-tray & sleep 1; gdbus call --session \
   --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
   --method org.freedesktop.DBus.ListNames'
 ```
@@ -72,7 +72,7 @@ In `~/.config/umbriel/config.toml`:
 [general]
 autostart = [
   "/usr/bin/mandara",
-  "/usr/bin/spacium-mirror-tray",
+  "/usr/bin/wl-mirror-tray",
 ]
 ```
 
